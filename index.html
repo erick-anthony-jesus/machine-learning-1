@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Machine Learning - Examen</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+  
+  .hero { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); padding: 40px 20px; text-align: center; border-bottom: 1px solid #1e40af; }
+  .hero h1 { font-size: 2rem; font-weight: 800; color: #60a5fa; margin-bottom: 8px; }
+  .hero p { color: #94a3b8; font-size: 1rem; }
+
+  .container { max-width: 900px; margin: 0 auto; padding: 30px 20px; }
+
+  .level-tabs { display: flex; gap: 10px; margin-bottom: 30px; flex-wrap: wrap; }
+  .tab { padding: 10px 20px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: all 0.2s; background: #1e293b; color: #94a3b8; }
+  .tab.active-basic { border-color: #22c55e; color: #22c55e; background: #052e16; }
+  .tab.active-intermediate { border-color: #f59e0b; color: #f59e0b; background: #1c1408; }
+  .tab.active-advanced { border-color: #ef4444; color: #ef4444; background: #1c0a0a; }
+  .tab:hover { opacity: 0.8; }
+
+  .quiz-section { display: none; }
+  .quiz-section.active { display: block; }
+
+  .level-header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding: 16px 20px; border-radius: 10px; }
+  .level-header.basic { background: #052e16; border: 1px solid #16a34a; }
+  .level-header.intermediate { background: #1c1408; border: 1px solid #d97706; }
+  .level-header.advanced { background: #1c0a0a; border: 1px solid #dc2626; }
+  .level-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; }
+  .basic .level-badge { background: #16a34a; color: white; }
+  .intermediate .level-badge { background: #d97706; color: white; }
+  .advanced .level-badge { background: #dc2626; color: white; }
+  .level-title { font-size: 1.1rem; font-weight: 700; }
+
+  .question-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-bottom: 20px; transition: border-color 0.3s; }
+  .question-card.correct { border-color: #22c55e; background: #0a1f0f; }
+  .question-card.incorrect { border-color: #ef4444; background: #1c0505; }
+
+  .question-num { font-size: 0.75rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .question-text { font-size: 1rem; font-weight: 600; color: #e2e8f0; margin-bottom: 16px; line-height: 1.5; }
+  .topic-tag { display: inline-block; font-size: 0.7rem; background: #1e40af; color: #bfdbfe; padding: 2px 8px; border-radius: 4px; margin-bottom: 10px; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 8px; border: 1px solid #334155; cursor: pointer; transition: all 0.2s; background: #0f172a; }
+  .option:hover:not(.disabled) { border-color: #60a5fa; background: #1e3a5f; }
+  .option.selected { border-color: #60a5fa; background: #1e3a5f; }
+  .option.correct { border-color: #22c55e; background: #052e16; }
+  .option.wrong { border-color: #ef4444; background: #1c0505; }
+  .option.disabled { cursor: not-allowed; }
+
+  .option-letter { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #475569; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; color: #94a3b8; flex-shrink: 0; margin-top: 1px; }
+  .option.selected .option-letter { border-color: #60a5fa; color: #60a5fa; }
+  .option.correct .option-letter { border-color: #22c55e; color: #22c55e; background: #052e16; }
+  .option.wrong .option-letter { border-color: #ef4444; color: #ef4444; background: #1c0505; }
+  .option-text { font-size: 0.9rem; line-height: 1.4; color: #cbd5e1; }
+
+  .explanation { margin-top: 14px; padding: 12px 16px; background: #1e293b; border-left: 3px solid #60a5fa; border-radius: 0 8px 8px 0; font-size: 0.85rem; color: #94a3b8; line-height: 1.5; display: none; }
+  .explanation.show { display: block; }
+  .explanation strong { color: #60a5fa; }
+
+  .btn-check { margin-top: 14px; padding: 8px 20px; background: #1e40af; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: background 0.2s; }
+  .btn-check:hover { background: #1d4ed8; }
+  .btn-check.done { background: #334155; cursor: default; }
+
+  .score-panel { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-top: 30px; text-align: center; }
+  .score-big { font-size: 3rem; font-weight: 800; margin: 10px 0; }
+  .score-label { color: #94a3b8; margin-bottom: 16px; }
+  .btn-reset { padding: 10px 24px; background: #334155; color: #e2e8f0; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; }
+  .btn-reset:hover { background: #475569; }
+
+  .progress-bar { height: 4px; background: #1e293b; border-radius: 2px; margin-bottom: 20px; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.3s; background: linear-gradient(90deg, #22c55e, #60a5fa); }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>🧠 Quiz Machine Learning</h1>
+  <p>Practica los 20 temas del examen · 3 niveles de dificultad</p>
+</div>
+
+<div class="container">
+  <div class="level-tabs">
+    <div class="tab" id="tab-basic" onclick="showLevel('basic')">🟢 Nivel Básico</div>
+    <div class="tab" id="tab-intermediate" onclick="showLevel('intermediate')">🟡 Nivel Intermedio</div>
+    <div class="tab" id="tab-advanced" onclick="showLevel('advanced')">🔴 Nivel Avanzado</div>
+  </div>
+
+  <!-- NIVEL BÁSICO -->
+  <div class="quiz-section" id="section-basic">
+    <div class="level-header basic">
+      <span class="level-badge">BÁSICO</span>
+      <span class="level-title">Comprensión conceptual — ¿Qué es cada cosa?</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-basic" style="width:0%"></div></div>
+    <div id="questions-basic"></div>
+    <div class="score-panel" id="score-basic" style="display:none">
+      <div class="score-label">Puntaje Nivel Básico</div>
+      <div class="score-big" id="score-basic-val">0/0</div>
+      <button class="btn-reset" onclick="resetLevel('basic')">🔄 Reiniciar</button>
+    </div>
+  </div>
+
+  <!-- NIVEL INTERMEDIO -->
+  <div class="quiz-section" id="section-intermediate">
+    <div class="level-header intermediate">
+      <span class="level-badge">INTERMEDIO</span>
+      <span class="level-title">Aplicación y comparación — ¿Cómo funciona?</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-intermediate" style="width:0%"></div></div>
+    <div id="questions-intermediate"></div>
+    <div class="score-panel" id="score-intermediate" style="display:none">
+      <div class="score-label">Puntaje Nivel Intermedio</div>
+      <div class="score-big" id="score-intermediate-val">0/0</div>
+      <button class="btn-reset" onclick="resetLevel('intermediate')">🔄 Reiniciar</button>
+    </div>
+  </div>
+
+  <!-- NIVEL AVANZADO -->
+  <div class="quiz-section" id="section-advanced">
+    <div class="level-header advanced">
+      <span class="level-badge">AVANZADO</span>
+      <span class="level-title">Análisis profundo — ¿Por qué y cuándo?</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-advanced" style="width:0%"></div></div>
+    <div id="questions-advanced"></div>
+    <div class="score-panel" id="score-advanced" style="display:none">
+      <div class="score-label">Puntaje Nivel Avanzado</div>
+      <div class="score-big" id="score-advanced-val">0/0</div>
+      <button class="btn-reset" onclick="resetLevel('advanced')">🔄 Reiniciar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const quizData = {
+  basic: [
+    {
+      topic: "Sesgo y Varianza",
+      q: "¿Qué describe el término 'bias' (sesgo) en un modelo de Machine Learning?",
+      options: ["El error causado por la excesiva sensibilidad a los datos de entrenamiento", "El error sistemático por suposiciones incorrectas del modelo", "La diferencia entre predicciones de distintos subconjuntos", "La complejidad del modelo"],
+      answer: 1,
+      exp: "El <strong>sesgo</strong> es el error por suposiciones simplificadoras del modelo. Un sesgo alto implica underfitting: el modelo no captura bien la relación en los datos."
+    },
+    {
+      topic: "Underfitting / Overfitting",
+      q: "Un modelo tiene 95% de accuracy en entrenamiento y 55% en test. ¿Cuál es el problema?",
+      options: ["Underfitting", "Overfitting", "Sesgo alto", "Dataset balanceado"],
+      answer: 1,
+      exp: "<strong>Overfitting</strong>: el modelo memoriza los datos de entrenamiento pero no generaliza. La brecha grande entre train y test es la señal clave."
+    },
+    {
+      topic: "Perceptrón",
+      q: "¿Cuál es la función principal de un perceptrón?",
+      options: ["Clasificar datos no lineales sin capas ocultas", "Realizar una combinación lineal de entradas y aplicar una función de activación", "Calcular probabilidades bayesianas", "Reducir dimensionalidad"],
+      answer: 1,
+      exp: "El <strong>perceptrón</strong> calcula: salida = activación(w·x + b). Es la unidad básica de las redes neuronales."
+    },
+    {
+      topic: "Funciones de Activación",
+      q: "¿Cuál función de activación es más usada en capas ocultas de redes neuronales modernas por evitar el problema del gradiente que desaparece?",
+      options: ["Sigmoid", "Tanh", "ReLU", "Softmax"],
+      answer: 2,
+      exp: "<strong>ReLU</strong> (Rectified Linear Unit) = max(0, x). No satura para valores positivos, lo que ayuda al flujo del gradiente durante backpropagation."
+    },
+    {
+      topic: "Árboles de Decisión",
+      q: "¿Qué criterio usa un árbol de decisión para elegir qué característica dividir primero?",
+      options: ["La característica con mayor varianza", "La que maximiza la ganancia de información o minimiza la impureza", "La primera columna del dataset", "La que tiene más valores únicos"],
+      answer: 1,
+      exp: "Los árboles usan criterios como <strong>Gini Impurity</strong> o <strong>Entropía/Ganancia de Información</strong> para elegir los mejores splits."
+    },
+    {
+      topic: "Random Forest",
+      q: "¿Cuál es la idea principal detrás de Random Forest?",
+      options: ["Entrenar un árbol muy profundo con todos los datos", "Combinar múltiples árboles entrenados en subconjuntos aleatorios de datos y features", "Usar un único árbol con poda agresiva", "Aplicar boosting a un árbol de decisión"],
+      answer: 1,
+      exp: "<strong>Random Forest</strong> = Bagging + selección aleatoria de features. Combina muchos árboles independientes para reducir varianza y mejorar generalización."
+    },
+    {
+      topic: "SVM",
+      q: "¿Qué busca maximizar un SVM al clasificar datos?",
+      options: ["La profundidad del árbol de decisión", "El margen entre las clases", "La probabilidad posterior de cada clase", "El número de support vectors"],
+      answer: 1,
+      exp: "SVM (<strong>Support Vector Machine</strong>) encuentra el hiperplano que <strong>maximiza el margen</strong> entre las clases, logrando mejor generalización."
+    },
+    {
+      topic: "Naïve Bayes",
+      q: "¿Cuál es el supuesto 'naïve' (ingenuo) de Naïve Bayes?",
+      options: ["Las clases son linealmente separables", "Todas las features son independientes entre sí dado la clase", "Los datos siguen distribución normal", "El modelo tiene pocos parámetros"],
+      answer: 1,
+      exp: "Naïve Bayes asume <strong>independencia condicional</strong> entre features dado la clase. Es 'naive' porque esto raramente es cierto, pero funciona sorprendentemente bien."
+    },
+    {
+      topic: "Validación Cruzada",
+      q: "¿Qué es la validación cruzada k-fold?",
+      options: ["Dividir datos en k partes, usar k-1 para entrenar y 1 para validar, rotando k veces", "Entrenar k modelos distintos con todos los datos", "Usar el k% de datos para test", "Repetir el entrenamiento k veces con el mismo split"],
+      answer: 0,
+      exp: "En <strong>k-fold cross-validation</strong> los datos se dividen en k folds. Se hacen k iteraciones, cada vez usando un fold diferente como validación. Da estimaciones más robustas del rendimiento."
+    },
+    {
+      topic: "Hiperparámetros",
+      q: "¿Cuál de los siguientes es un HIPERPARÁMETRO (no se aprende del entrenamiento)?",
+      options: ["Los pesos de una red neuronal", "La tasa de aprendizaje (learning rate)", "Los coeficientes de regresión lineal", "Los centroides en K-Means (durante entrenamiento)"],
+      answer: 1,
+      exp: "Los <strong>hiperparámetros</strong> se configuran antes de entrenar: learning rate, número de capas, profundidad del árbol, etc. Los <strong>parámetros</strong> sí se aprenden del entrenamiento."
+    },
+    {
+      topic: "Ensemble Methods",
+      q: "¿Cuál es la diferencia principal entre Bagging y Boosting?",
+      options: ["Bagging es para regresión, Boosting para clasificación", "Bagging entrena modelos en paralelo; Boosting los entrena secuencialmente corrigiendo errores anteriores", "Bagging usa árboles; Boosting usa redes neuronales", "No hay diferencia, son lo mismo"],
+      answer: 1,
+      exp: "<strong>Bagging</strong>: modelos en paralelo sobre subconjuntos aleatorios (reduce varianza). <strong>Boosting</strong>: modelos secuenciales, cada uno corrige los errores del anterior (reduce sesgo)."
+    },
+    {
+      topic: "Pipeline ML",
+      q: "¿Cuál es el orden correcto en un pipeline típico de Machine Learning?",
+      options: ["Modelar → Preprocesar → Evaluar → Recolectar datos", "Recolectar datos → Preprocesar → Entrenar modelo → Evaluar → Deploy", "Evaluar → Entrenar → Recolectar → Preprocesar", "Entrenar → Recolectar → Evaluar → Preprocesar"],
+      answer: 1,
+      exp: "El pipeline ML sigue: <strong>Datos → Preprocesamiento → Entrenamiento → Evaluación → Despliegue</strong>. La calidad de cada paso afecta al siguiente."
+    },
+  ],
+
+  intermediate: [
+    {
+      topic: "Sesgo-Varianza",
+      q: "Un modelo complejo (muchos parámetros) tiende a tener:",
+      options: ["Alto sesgo y baja varianza", "Bajo sesgo y alta varianza", "Alto sesgo y alta varianza", "Bajo sesgo y baja varianza"],
+      answer: 1,
+      exp: "El <strong>trade-off sesgo-varianza</strong>: modelos complejos aprenden patrones finos (bajo sesgo) pero son sensibles a cambios en datos (alta varianza). Modelos simples: alto sesgo, baja varianza."
+    },
+    {
+      topic: "Backpropagation",
+      q: "¿Qué calcula el algoritmo de backpropagation durante el entrenamiento de una red neuronal?",
+      options: ["Los valores óptimos de hiperparámetros", "El gradiente de la función de pérdida respecto a cada peso", "La arquitectura óptima de la red", "La función de activación más adecuada"],
+      answer: 1,
+      exp: "<strong>Backpropagation</strong> aplica la regla de la cadena para calcular cómo cada peso contribuye al error, propagando gradientes de la capa de salida hacia la de entrada. Estos gradientes guían la optimización."
+    },
+    {
+      topic: "Poda en Árboles",
+      q: "¿Cuál es el objetivo de la poda (pruning) en un árbol de decisión?",
+      options: ["Hacer el árbol más profundo para capturar más patrones", "Eliminar ramas que aportan poco para reducir overfitting", "Aumentar el número de hojas del árbol", "Acelerar el proceso de entrenamiento inicial"],
+      answer: 1,
+      exp: "La <strong>poda</strong> reduce la complejidad del árbol eliminando ramas que tienen poco poder predictivo. Hay pre-pruning (parar antes) y post-pruning (podar después de crecer el árbol completo)."
+    },
+    {
+      topic: "AdaBoost",
+      q: "En AdaBoost, ¿cómo se tratan los ejemplos clasificados incorrectamente en cada iteración?",
+      options: ["Se eliminan del dataset", "Se les asigna mayor peso para que el siguiente clasificador los priorice", "Se duplican en el dataset", "Se asigna menor peso para ignorarlos"],
+      answer: 1,
+      exp: "<strong>AdaBoost</strong> incrementa el peso de ejemplos mal clasificados y reduce el de los bien clasificados. El siguiente clasificador débil se enfoca más en los ejemplos difíciles."
+    },
+    {
+      topic: "Kernel Trick",
+      q: "¿Para qué se usa el Kernel Trick en SVM?",
+      options: ["Para reducir el tiempo de entrenamiento", "Para manejar datos no linealmente separables proyectándolos implícitamente a mayor dimensión", "Para seleccionar los mejores hiperparámetros automáticamente", "Para normalizar los datos de entrada"],
+      answer: 1,
+      exp: "El <strong>Kernel Trick</strong> calcula productos internos en un espacio de alta dimensión sin proyectar explícitamente. Kernels comunes: RBF (Gaussiano), polinomial. Permite que SVM maneje problemas no lineales."
+    },
+    {
+      topic: "Grid Search vs Random Search",
+      q: "¿Cuándo es preferible usar Random Search sobre Grid Search para optimizar hiperparámetros?",
+      options: ["Cuando el espacio de hiperparámetros es pequeño y discreto", "Cuando hay muchos hiperparámetros y el espacio de búsqueda es grande", "Cuando se requiere encontrar el óptimo exacto garantizado", "Cuando todos los hiperparámetros son igualmente importantes"],
+      answer: 1,
+      exp: "<strong>Random Search</strong> es más eficiente con espacios grandes: explora más amplitud con menos evaluaciones. <strong>Grid Search</strong> es exhaustivo pero costoso con muchas dimensiones. Random Search suele encontrar buenas soluciones más rápido."
+    },
+    {
+      topic: "Validación Cruzada",
+      q: "¿Por qué NO se debe usar el conjunto de test durante la validación cruzada?",
+      options: ["Porque el test set es demasiado pequeño", "Para evitar data leakage y obtener una evaluación honesta de la generalización", "Porque la validación cruzada no es compatible con el test set", "Porque el test set solo se usa en clasificación"],
+      answer: 1,
+      exp: "El <strong>test set</strong> debe ser completamente desconocido hasta la evaluación final. Usarlo durante el desarrollo crea <strong>data leakage</strong>: el modelo (o sus hiperparámetros) se optimizan indirectamente sobre test data, dando métricas infladas."
+    },
+    {
+      topic: "Clasificación Probabilística",
+      q: "¿Cuál es la función softmax y dónde se aplica típicamente?",
+      options: ["Función de pérdida para regresión en capas intermedias", "Convierte un vector de scores en probabilidades que suman 1, usada en la capa de salida para clasificación multiclase", "Función de activación binaria para clasificación binaria", "Algoritmo de optimización para redes neuronales"],
+      answer: 1,
+      exp: "<strong>Softmax(z_i) = exp(z_i) / Σ exp(z_j)</strong>. Normaliza la salida a distribución de probabilidad. Se usa en la capa de salida para clasificación multiclase junto con Cross-Entropy loss."
+    },
+    {
+      topic: "Generalización",
+      q: "¿Cuál técnica ayuda directamente a mejorar la generalización de una red neuronal?",
+      options: ["Aumentar el número de épocas de entrenamiento indefinidamente", "Aplicar Dropout durante el entrenamiento", "Usar un learning rate muy alto", "Eliminar la capa de validación"],
+      answer: 1,
+      exp: "<strong>Dropout</strong> desactiva aleatoriamente neuronas durante el entrenamiento, evitando co-adaptación y forzando representaciones más robustas. Es una técnica de regularización que mejora la generalización."
+    },
+    {
+      topic: "Pipeline ML",
+      q: "¿Por qué es importante aplicar el StandardScaler (normalización) DENTRO del pipeline de validación cruzada y no antes?",
+      options: ["Por eficiencia computacional", "Para evitar data leakage: la media y desviación deben calcularse solo con datos de entrenamiento de cada fold", "Porque el scaler no funciona fuera del pipeline", "Para reducir el tiempo de validación"],
+      answer: 1,
+      exp: "Si escalas antes de k-fold, estás usando información de los folds de validación para calcular media/std. Esto es <strong>data leakage</strong>. Dentro del pipeline, el scaler se ajusta solo a los datos de entrenamiento de cada fold."
+    },
+    {
+      topic: "Ensemble Methods",
+      q: "¿Por qué el promedio de múltiples modelos (ensemble) generalmente supera al mejor modelo individual?",
+      options: ["Porque usa más datos de entrenamiento", "Porque los errores no correlacionados de los modelos individuales se cancelan al promediar", "Porque cada modelo aprende features diferentes", "Porque reduce el tiempo de inferencia"],
+      answer: 1,
+      exp: "Si los errores de los modelos son <strong>independientes</strong>, al combinarlos muchos errores se cancelan. La clave es la <strong>diversidad</strong> entre modelos: si todos cometen los mismos errores, el ensemble no mejora."
+    },
+    {
+      topic: "Random Forest",
+      q: "¿Qué técnica usa Random Forest para garantizar diversidad entre sus árboles?",
+      options: ["Usa diferentes funciones de activación", "Bootstrap sampling de datos + selección aleatoria de features en cada split", "Entrena cada árbol con hiperparámetros distintos", "Aplica poda diferente a cada árbol"],
+      answer: 1,
+      exp: "Random Forest combina <strong>Bootstrap</strong> (muestreo con reemplazo de datos) y <strong>Feature Subsampling</strong> (subconjunto aleatorio de features en cada nodo). Ambos crean diversidad entre árboles."
+    },
+  ],
+
+  advanced: [
+    {
+      topic: "Trade-off Sesgo-Varianza",
+      q: "Tienes un modelo con bajo sesgo y alta varianza. ¿Cuál de estas estrategias NO ayudaría a solucionarlo?",
+      options: ["Agregar más datos de entrenamiento", "Aplicar regularización L1/L2", "Usar un modelo más complejo", "Reducir el número de features"],
+      answer: 2,
+      exp: "Un modelo con alta varianza sufre <strong>overfitting</strong>. Soluciones: más datos, regularización, menos features, ensemble, simplificar el modelo. Usar un modelo <strong>más complejo</strong> empeoraría el overfitting al aumentar aún más la varianza."
+    },
+    {
+      topic: "Backpropagation y Optimización",
+      q: "¿Por qué el problema del gradiente que desaparece (vanishing gradient) afecta especialmente a redes profundas con activaciones sigmoid?",
+      options: ["Porque sigmoid tiene derivada máxima de 0.25, que al multiplicarse en muchas capas tiende a 0", "Porque sigmoid produce valores negativos", "Porque sigmoid es computacionalmente costosa", "Porque sigmoid no es diferenciable"],
+      answer: 0,
+      exp: "La derivada de sigmoid ∈ (0, 0.25]. En backpropagation se <strong>multiplican gradientes</strong> capa por capa. 0.25^n → 0 con n grande. Las capas iniciales reciben gradientes casi nulos y no aprenden. ReLU mitiga esto porque su derivada es 1 para x>0."
+    },
+    {
+      topic: "SVM y Kernel Trick",
+      q: "¿Cuál es la complejidad del entrenamiento de SVM con kernel RBF comparado con regresión logística, y cuándo justifica su uso?",
+      options: ["SVM es siempre más rápido que regresión logística, por lo que siempre se prefiere", "SVM tiene complejidad O(n²) a O(n³) en n muestras, justificándose en datasets medianos con fronteras de decisión no lineales complejas", "SVM escala mejor que regresión logística con millones de muestras", "Ambos tienen la misma complejidad computacional"],
+      answer: 1,
+      exp: "SVM con kernel tiene <strong>O(n² a n³)</strong> complejidad. Para datasets muy grandes (>100k muestras), es inviable. Se prefiere cuando: datos son de tamaño medio, la frontera de decisión es no lineal, y el número de features es alto relativo a muestras. En datasets masivos, la regresión logística o SGD-SVM son alternativas."
+    },
+    {
+      topic: "Ensemble Methods - Stacking",
+      q: "¿Qué es el 'stacking' en ensemble methods y cómo difiere de Bagging y Boosting?",
+      options: ["Es igual a Bagging pero con árboles más profundos", "Usa las predicciones de modelos base (nivel 0) como features para entrenar un meta-modelo (nivel 1) que hace la predicción final", "Es Boosting aplicado a modelos no lineales", "Combina predicciones por mayoría de votos simple"],
+      answer: 1,
+      exp: "<strong>Stacking</strong>: Los modelos nivel-0 (ej: SVM, RF, NN) generan predicciones → esas predicciones son las features del meta-modelo nivel-1 (ej: regresión logística). Difiere de Bagging (mismos modelos en paralelo) y Boosting (secuencial, corrigiendo errores). Stacking permite combinar heterogéneamente modelos distintos."
+    },
+    {
+      topic: "Naïve Bayes",
+      q: "Naïve Bayes es competitivo con métodos más complejos en clasificación de texto. ¿Por qué la suposición de independencia, aunque incorrecta, funciona tan bien en este dominio?",
+      options: ["Porque en texto todas las palabras son realmente independientes", "Porque aunque las probabilidades conjuntas son incorrectas, el ranking relativo de clases suele preservarse para decisión; y el alto número de features compensa estadísticamente", "Porque el texto tiene menos dimensiones que otros dominios", "Porque los vectores TF-IDF garantizan independencia"],
+      answer: 1,
+      exp: "Naïve Bayes no necesita estimar bien las probabilidades absolutas, solo ordenar las clases correctamente. Con vocabularios grandes, aunque las correlaciones existen, las <strong>señales dominantes</strong> (palabras muy discriminativas) anulan el efecto de las dependencias. Además, su resistencia a overfitting con alta dimensionalidad lo hace robusto."
+    },
+    {
+      topic: "AdaBoost vs Gradient Boosting",
+      q: "¿Cuál es la diferencia fundamental entre AdaBoost y Gradient Boosting?",
+      options: ["AdaBoost usa árboles profundos; Gradient Boosting usa stumps", "AdaBoost ajusta pesos de muestras; Gradient Boosting ajusta residuos en el espacio de función (desciende gradiente sobre la pérdida)", "AdaBoost es para clasificación; Gradient Boosting es solo para regresión", "No hay diferencia matemática, solo de implementación"],
+      answer: 1,
+      exp: "<strong>AdaBoost</strong>: pondera muestras difíciles y combina clasificadores débiles ponderados. <strong>Gradient Boosting</strong>: en cada iteración entrena un modelo sobre los residuos/gradientes negativos de la pérdida actual. GB es más general: funciona con cualquier función de pérdida diferenciable (clasificación, regresión, ranking)."
+    },
+    {
+      topic: "Generalización y Regularización",
+      q: "Tienes un modelo con 10,000 parámetros y solo 500 muestras de entrenamiento. ¿Qué fenómeno ocurre y qué técnicas son más apropiadas?",
+      options: ["Underfitting seguro; solución: más parámetros", "Alta probabilidad de overfitting por el ratio parámetros/muestras; técnicas: regularización fuerte (L1/L2), Dropout, Data Augmentation, modelos más simples", "El modelo no puede entrenarse con tan pocas muestras", "El modelo converge rápido y tiene buen rendimiento"],
+      answer: 1,
+      exp: "Con parámetros >> muestras, el modelo puede <strong>memorizar</strong> los datos de entrenamiento. Soluciones: <strong>L1</strong> (hace pesos sparse, selección implícita de features), <strong>L2</strong> (penaliza pesos grandes), <strong>Dropout</strong>, <strong>Early Stopping</strong>, <strong>Data Augmentation</strong>, o reducir capacidad del modelo. El ratio p/n es un indicador clave de riesgo de overfitting."
+    },
+    {
+      topic: "Cross-Validation Estratificada",
+      q: "¿Cuándo es crucial usar Stratified K-Fold en lugar de K-Fold estándar?",
+      options: ["Siempre, porque es computacionalmente equivalente", "Cuando las clases están desbalanceadas, para garantizar que cada fold preserve la proporción original de clases", "Solo en problemas de regresión", "Cuando el dataset tiene más de 10,000 muestras"],
+      answer: 1,
+      exp: "En datasets con <strong>clases desbalanceadas</strong> (ej: 95% clase A, 5% clase B), K-Fold estándar podría crear folds sin ejemplos de la clase minoritaria. <strong>Stratified K-Fold</strong> garantiza que cada fold tenga aproximadamente la misma proporción de clases, dando estimaciones de rendimiento más representativas y confiables."
+    },
+    {
+      topic: "Hiperparámetros y Optimización Bayesiana",
+      q: "¿Por qué la optimización bayesiana de hiperparámetros puede superar a Grid Search y Random Search?",
+      options: ["Porque siempre explora menos configuraciones que los otros métodos", "Porque construye un modelo probabilístico del espacio de hiperparámetros y usa resultados anteriores para guiar búsquedas futuras hacia regiones prometedoras", "Porque evalúa hiperparámetros en paralelo más eficientemente", "Porque usa gradientes para optimizar directamente los hiperparámetros"],
+      answer: 1,
+      exp: "La <strong>optimización bayesiana</strong> modela P(rendimiento | hiperparámetros) con un proceso gaussiano. En cada paso, balancea <strong>exploración</strong> (regiones inexploradas) y <strong>explotación</strong> (regiones prometedoras conocidas) usando una función de adquisición. Es especialmente eficiente cuando evaluar cada configuración es costoso (ej: entrenar redes profundas)."
+    },
+    {
+      topic: "Pipeline ML Completo",
+      q: "En un pipeline de producción, ¿qué problema genera este código y cómo se soluciona? scaler.fit(X_all); X_scaled = scaler.transform(X_all); X_train, X_test = split(X_scaled)",
+      options: ["Ningún problema, es la forma correcta de normalizar", "Data leakage: el scaler vio X_test al hacer fit en X_all; corrección: fit solo en X_train, luego transform X_train y X_test por separado", "El scaler no funciona antes del split", "El problema es que split debe hacerse antes de cualquier preprocesamiento"],
+      answer: 1,
+      exp: "<strong>Data leakage</strong> crítico: al hacer fit en todo X, la media/std incluye información del test set. El modelo 'conoce' estadísticas del futuro. Corrección: <code>scaler.fit(X_train) → transform(X_train) y transform(X_test)</code>. En sklearn, usar <code>Pipeline</code> garantiza esto automáticamente en cross-validation."
+    },
+    {
+      topic: "Random Forest vs Gradient Boosting",
+      q: "Dado un dataset con ruido significativo y valores atípicos, ¿cuál modelo tiende a ser más robusto y por qué?",
+      options: ["Gradient Boosting, porque converge más rápido", "Random Forest, porque el promedio de muchos árboles independientes amortigua el impacto de outliers; GB puede sobreajustarse al ruido al iterativamente enfocarse en errores", "SVM, porque maximiza el margen", "Naïve Bayes, porque es probabilístico"],
+      answer: 1,
+      exp: "<strong>Random Forest</strong> promedia árboles independientes: los outliers afectan pocos árboles y su efecto se diluye. <strong>Gradient Boosting</strong> itera sobre residuos: si hay outliers con errores grandes, el modelo se enfoca en ellos en cada iteración, pudiendo sobreajustarse. Solución para GB con ruido: usar pérdidas robustas (Huber) o limitar la tasa de aprendizaje con más árboles."
+    },
+    {
+      topic: "Combinación de Modelos",
+      q: "¿Cuándo el ensemble de modelos NO mejora significativamente al mejor modelo individual?",
+      options: ["Cuando los modelos son muy complejos", "Cuando los modelos tienen errores altamente correlacionados (cometen los mismos errores en las mismas muestras)", "Cuando el dataset es muy grande", "Cuando se usan más de 100 modelos base"],
+      answer: 1,
+      exp: "La ganancia del ensemble depende de la <strong>diversidad</strong>. Si los modelos son muy similares (misma arquitectura, mismos datos), sus errores están correlacionados y el ensemble no mejora mucho. La diversidad se logra con: diferentes algoritmos, diferentes subsets de datos (bagging), diferentes features, diferentes inicializaciones."
+    },
+  ]
+};
+
+const state = { basic: {}, intermediate: {}, advanced: {} };
+
+function renderQuestions(level) {
+  const container = document.getElementById(`questions-${level}`);
+  const questions = quizData[level];
+  container.innerHTML = '';
+  state[level] = {};
+  
+  questions.forEach((q, i) => {
+    state[level][i] = { answered: false, correct: false };
+    const letters = ['A', 'B', 'C', 'D'];
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    card.id = `card-${level}-${i}`;
+    
+    const optionsHTML = q.options.map((opt, j) => `
+      <div class="option" id="opt-${level}-${i}-${j}" onclick="selectOption('${level}', ${i}, ${j})">
+        <div class="option-letter">${letters[j]}</div>
+        <div class="option-text">${opt}</div>
+      </div>
+    `).join('');
+    
+    card.innerHTML = `
+      <div class="topic-tag">${q.topic}</div>
+      <div class="question-num">Pregunta ${i + 1} de ${questions.length}</div>
+      <div class="question-text">${q.q}</div>
+      <div class="options" id="opts-${level}-${i}">${optionsHTML}</div>
+      <button class="btn-check" id="btn-${level}-${i}" onclick="checkAnswer('${level}', ${i})">Verificar respuesta</button>
+      <div class="explanation" id="exp-${level}-${i}">${q.exp}</div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+let selectedOptions = {};
+
+function selectOption(level, qIdx, optIdx) {
+  const key = `${level}-${qIdx}`;
+  if (state[level][qIdx].answered) return;
+  
+  // Remove previous selection
+  if (selectedOptions[key] !== undefined) {
+    document.getElementById(`opt-${level}-${qIdx}-${selectedOptions[key]}`).classList.remove('selected');
+  }
+  selectedOptions[key] = optIdx;
+  document.getElementById(`opt-${level}-${qIdx}-${optIdx}`).classList.add('selected');
+}
+
+function checkAnswer(level, qIdx) {
+  const key = `${level}-${qIdx}`;
+  if (state[level][qIdx].answered) return;
+  if (selectedOptions[key] === undefined) {
+    alert('Selecciona una respuesta primero');
+    return;
+  }
+  
+  const q = quizData[level][qIdx];
+  const selected = selectedOptions[key];
+  const correct = q.answer;
+  const isCorrect = selected === correct;
+  
+  state[level][qIdx].answered = true;
+  state[level][qIdx].correct = isCorrect;
+  
+  // Disable all options
+  q.options.forEach((_, j) => {
+    const opt = document.getElementById(`opt-${level}-${qIdx}-${j}`);
+    opt.classList.add('disabled');
+    opt.classList.remove('selected');
+    if (j === correct) opt.classList.add('correct');
+    if (j === selected && !isCorrect) opt.classList.add('wrong');
+  });
+  
+  // Style card
+  const card = document.getElementById(`card-${level}-${qIdx}`);
+  card.classList.add(isCorrect ? 'correct' : 'incorrect');
+  
+  // Show explanation
+  document.getElementById(`exp-${level}-${i}`).classList.add('show');
+  
+  // Disable button
+  const btn = document.getElementById(`btn-${level}-${qIdx}`);
+  btn.textContent = isCorrect ? '✓ Correcto' : '✗ Incorrecto';
+  btn.classList.add('done');
+  
+  updateProgress(level);
+  checkAllAnswered(level);
+}
+
+// Fix: use qIdx directly in event handler scope
+function checkAnswer(level, qIdx) {
+  const key = `${level}-${qIdx}`;
+  if (state[level][qIdx].answered) return;
+  if (selectedOptions[key] === undefined) {
+    alert('Selecciona una respuesta primero');
+    return;
+  }
+  
+  const q = quizData[level][qIdx];
+  const selected = selectedOptions[key];
+  const correct = q.answer;
+  const isCorrect = selected === correct;
+  
+  state[level][qIdx].answered = true;
+  state[level][qIdx].correct = isCorrect;
+  
+  q.options.forEach((_, j) => {
+    const opt = document.getElementById(`opt-${level}-${qIdx}-${j}`);
+    opt.classList.add('disabled');
+    opt.classList.remove('selected');
+    if (j === correct) opt.classList.add('correct');
+    if (j === selected && !isCorrect) opt.classList.add('wrong');
+  });
+  
+  const card = document.getElementById(`card-${level}-${qIdx}`);
+  card.classList.add(isCorrect ? 'correct' : 'incorrect');
+  
+  const exp = document.getElementById(`exp-${level}-${qIdx}`);
+  exp.classList.add('show');
+  
+  const btn = document.getElementById(`btn-${level}-${qIdx}`);
+  btn.textContent = isCorrect ? '✓ Correcto' : '✗ Incorrecto';
+  btn.classList.add('done');
+  
+  updateProgress(level);
+  checkAllAnswered(level);
+}
+
+function updateProgress(level) {
+  const questions = quizData[level];
+  const answered = Object.values(state[level]).filter(s => s.answered).length;
+  const pct = (answered / questions.length) * 100;
+  document.getElementById(`prog-${level}`).style.width = pct + '%';
+}
+
+function checkAllAnswered(level) {
+  const questions = quizData[level];
+  const allDone = Object.values(state[level]).every(s => s.answered);
+  if (allDone) {
+    const correct = Object.values(state[level]).filter(s => s.correct).length;
+    const scorePanel = document.getElementById(`score-${level}`);
+    const scoreVal = document.getElementById(`score-${level}-val`);
+    const pct = Math.round((correct / questions.length) * 100);
+    let emoji = pct >= 80 ? '🎉' : pct >= 60 ? '👍' : '📚';
+    scoreVal.textContent = `${correct}/${questions.length} (${pct}%) ${emoji}`;
+    scoreVal.style.color = pct >= 80 ? '#22c55e' : pct >= 60 ? '#f59e0b' : '#ef4444';
+    scorePanel.style.display = 'block';
+    scorePanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function resetLevel(level) {
+  selectedOptions = Object.fromEntries(Object.entries(selectedOptions).filter(([k]) => !k.startsWith(level)));
+  renderQuestions(level);
+  document.getElementById(`score-${level}`).style.display = 'none';
+  document.getElementById(`prog-${level}`).style.width = '0%';
+}
+
+function showLevel(level) {
+  ['basic', 'intermediate', 'advanced'].forEach(l => {
+    document.getElementById(`section-${l}`).classList.remove('active');
+    document.getElementById(`tab-${l}`).className = 'tab';
+  });
+  document.getElementById(`section-${level}`).classList.add('active');
+  document.getElementById(`tab-${level}`).className = `tab active-${level}`;
+}
+
+// Init
+renderQuestions('basic');
+renderQuestions('intermediate');
+renderQuestions('advanced');
+showLevel('basic');
+</script>
+</body>
+</html>
